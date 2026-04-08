@@ -1,0 +1,19 @@
+node_modules
+.env
+dist
+*.db
+*.db-journal
+
+# SQL dumps (may contain user data)
+*.sql
+
+# Development scratch files
+Prompt.md
+fix_*.js
+SECURITY_CHECKLIST.md
+
+# Copilot / IDE chat history
+.copilot/
+.github/copilot-chat/
+.vscode/
+*.code-workspace

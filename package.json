@@ -1,0 +1,15 @@
+{
+    "name": "literal-world-cup",
+    "version": "1.0.0",
+    "description": "Literal World Cup - Browser MMO Football Manager",
+    "main": "server/src/index.js",
+    "type": "commonjs",
+    "scripts": {
+        "start": "node server/src/index.js",
+        "build": "cd client && npm install --include=dev && npx vite build",
+        "postinstall": "cd server && npm install && npx prisma generate"
+    },
+    "dependencies": {
+        "express": "^5.2.1"
+    }
+}

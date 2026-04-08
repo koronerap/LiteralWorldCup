@@ -1,0 +1,428 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  isAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  lastLoginAt DateTime?
+
+  resetToken   String?  @unique
+  resetExpires DateTime?
+
+  emailVerified Boolean  @default(false)
+  verifyToken   String?  @unique
+  verifyExpires DateTime?
+
+  referralCode  String?  @unique
+  referredById  String?
+
+  club      Club?
+  favorites FavoriteClub[]
+  bets      Bet[]
+}
+
+model Club {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  balance   Int      @default(1000000)
+  points    Int      @default(0)
+  wins      Int      @default(0)
+  draws     Int      @default(0)
+  losses    Int      @default(0)
+  goalsFor  Int      @default(0)
+  goalsAg   Int      @default(0)
+  formation       String   @default("4-4-2")
+  playStyle       String   @default("balanced")
+  pressing        String   @default("medium")
+  tackling        String   @default("normal")
+  offsideTrap     Boolean  @default(false)
+  captainId       String?
+  penaltyTakerId  String?
+  freeKickTakerId String?
+  shootOnSight    Boolean  @default(false)
+  attackStyle     String   @default("direct")
+  defensiveLine   String   @default("medium")
+  attackZone      String   @default("balanced")
+  lineupJson      String?  @db.Text
+  isBot           Boolean  @default(false)
+  lastNameChangeAt DateTime?
+
+  lastDailyRewardAt  DateTime?
+  dailyRewardStreak  Int       @default(0)
+  lastRewardSeasonId String?
+
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id])
+
+  players   Player[]
+  staff     ClubStaff?
+
+  homeMatches Match[] @relation("HomeMatches")
+  awayMatches Match[] @relation("AwayMatches")
+
+  favoritedBy FavoriteClub[]
+  nameHistory ClubNameHistory[]
+  leagueClubs              LeagueClub[]
+  tournamentParticipations TournamentParticipant[]
+}
+
+model ClubNameHistory {
+  id        String   @id @default(uuid())
+  clubId    String
+  oldName   String
+  changedAt DateTime @default(now())
+
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@index([clubId])
+}
+
+model Player {
+  id          String   @id @default(uuid())
+  firstName   String
+  lastName    String
+  nationality String
+  age         Int
+  position    String
+
+  strength    Int      @default(50)
+  speed       Int      @default(50)
+  shooting    Int      @default(50)
+  passing     Int      @default(50)
+  defending   Int      @default(50)
+  goalkeeping Int      @default(50)
+
+  overall     Int      @default(50)
+  xp          Int      @default(0)
+  morale      Int      @default(50)
+  form        Int      @default(50)
+
+  yellowCards      Int  @default(0)
+  suspendedMatches Int  @default(0)
+  injuredMatches   Int  @default(0)
+
+  clubId      String?
+  club        Club?    @relation(fields: [clubId], references: [id])
+
+  transferListings TransferListing[]
+}
+
+model Match {
+  id          String   @id @default(uuid())
+  homeClubId  String
+  awayClubId  String
+
+  homeScore   Int      @default(0)
+  awayScore   Int      @default(0)
+  matchReport String   @db.Text
+  refereeJson  String?  @db.Text
+  status      String   @default("PLAYED")
+  scheduledAt DateTime?
+  liveAt      DateTime?
+
+  playedAt    DateTime @default(now())
+
+  leagueId      String?
+  tournamentId  String?
+  stage         String?
+  matchDay      Int?
+  extraTime     Boolean  @default(false)
+  penaltyHome   Int?
+  penaltyAway   Int?
+  statsProcessed Boolean @default(false)
+
+  homeClub    Club     @relation("HomeMatches", fields: [homeClubId], references: [id])
+  awayClub    Club     @relation("AwayMatches", fields: [awayClubId], references: [id])
+  betSelections BetSelection[]
+  predictions MatchPrediction[]
+  league        League?     @relation("LeagueMatches", fields: [leagueId], references: [id])
+  tournament    Tournament? @relation("TournamentMatches", fields: [tournamentId], references: [id])
+}
+
+model TransferListing {
+  id          String   @id @default(uuid())
+  playerId    String
+  sellerClubId String
+
+  askingPrice Int
+  listedAt    DateTime @default(now())
+  status      String   @default("ACTIVE")
+
+  player      Player   @relation(fields: [playerId], references: [id])
+}
+
+model ScoutOffer {
+  id         String   @id @default(uuid())
+  clubId     String
+  payloadJson String  @db.Text
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  usedAt     DateTime?
+
+  @@index([clubId, expiresAt])
+}
+
+model Season {
+  id               String   @id @default(uuid())
+  number           Int      @unique
+  startedAt        DateTime @default(now())
+  endedAt          DateTime?
+  active           Boolean  @default(true)
+  championClubId   String?
+  championClubName String?
+
+  records     SeasonRecord[]
+  leagues     League[]
+  tournaments Tournament[]
+}
+
+model SeasonRecord {
+  id         String   @id @default(uuid())
+  seasonId   String
+  clubId     String
+  clubName   String
+  leagueName String?
+  points     Int      @default(0)
+  wins       Int      @default(0)
+  draws      Int      @default(0)
+  losses     Int      @default(0)
+  goalsFor   Int      @default(0)
+  goalsAg    Int      @default(0)
+  rank       Int      @default(0)
+
+  season    Season   @relation(fields: [seasonId], references: [id])
+
+  @@unique([seasonId, clubId])
+}
+
+model FavoriteClub {
+  id        String   @id @default(uuid())
+  userId    String
+  clubId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  club      Club     @relation(fields: [clubId], references: [id])
+
+  @@unique([userId, clubId])
+}
+
+model News {
+  id        String   @id @default(uuid())
+  type      String   @default("SYSTEM")
+  title     String
+  body      String   @db.Text
+  targetUserId String?
+  createdAt DateTime @default(now())
+
+  reads     NewsRead[]
+}
+
+model NewsRead {
+  id        String   @id @default(uuid())
+  newsId    String
+  userId    String
+  readAt    DateTime @default(now())
+
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+
+  @@unique([newsId, userId])
+}
+
+model MatchPrediction {
+  id        String   @id @default(uuid())
+  userId    String
+  matchId   String
+  predHome  Int
+  predAway  Int
+  points    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  match     Match    @relation(fields: [matchId], references: [id])
+
+  @@unique([userId, matchId])
+}
+
+model ClubStaff {
+  id                        String    @id @default(uuid())
+  clubId                    String    @unique
+  club                      Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  agentTier                 Int       @default(0)
+  agentExpiresAt            DateTime?
+  formCoachTier             Int       @default(0)
+  formCoachExpiresAt        DateTime?
+  psychologistTier          Int       @default(0)
+  psychologistExpiresAt     DateTime?
+  assistantManagerTier      Int       @default(0)
+  assistantManagerExpiresAt DateTime?
+  fitnessCoachTier          Int       @default(0)
+  fitnessCoachExpiresAt     DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+}
+
+model Bet {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stake        Int
+  totalOdds    Float
+  potentialWin Int
+  status       String        @default("PENDING")
+  settledAt    DateTime?
+  createdAt    DateTime      @default(now())
+  selections   BetSelection[]
+}
+
+model BetSelection {
+  id           String   @id @default(uuid())
+  betId        String
+  bet          Bet      @relation(fields: [betId], references: [id], onDelete: Cascade)
+  matchId      String
+  match        Match    @relation(fields: [matchId], references: [id])
+  homeClubName String
+  awayClubName String
+  prediction   String
+  odds         Float
+  result       String?
+  won          Boolean?
+}
+
+model TacticalSupport {
+  id          String    @id @default(uuid())
+  clubId      String
+  matchId     String
+  tips        String    @db.Text
+  purchasedAt DateTime  @default(now())
+  matchEndsAt DateTime?
+
+  @@unique([clubId, matchId])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  adminUserId String
+  action     String
+  targetType String?
+  targetId   String?
+  detailsJson String? @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([adminUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+model SecurityEventLog {
+  id         String   @id @default(uuid())
+  eventType  String
+  identifier String?
+  ip         String?
+  userAgent  String?  @db.Text
+  detailsJson String? @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([identifier, createdAt])
+}
+
+model IpBlock {
+  id           String   @id @default(uuid())
+  ip           String   @unique
+  reason       String?
+  detailsJson  String?  @db.Text
+  blockedUntil DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([blockedUntil])
+}
+
+model League {
+  id        String   @id @default(uuid())
+  seasonId  String
+  name      String
+  tier      Int      @default(1)
+  createdAt DateTime @default(now())
+
+  season    Season   @relation(fields: [seasonId], references: [id])
+  clubs     LeagueClub[]
+  matches   Match[]  @relation("LeagueMatches")
+}
+
+model LeagueClub {
+  id        String   @id @default(uuid())
+  leagueId  String
+  clubId    String
+  points    Int      @default(0)
+  wins      Int      @default(0)
+  draws     Int      @default(0)
+  losses    Int      @default(0)
+  goalsFor  Int      @default(0)
+  goalsAg   Int      @default(0)
+
+  league    League   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  club      Club     @relation(fields: [clubId], references: [id])
+
+  @@unique([leagueId, clubId])
+}
+
+model Tournament {
+  id         String   @id @default(uuid())
+  seasonId   String
+  name       String
+  type       String
+  week       Int      @default(1)
+  status     String   @default("UPCOMING")
+  winnerId   String?
+  winnerName String?
+  prizePool  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  season       Season   @relation(fields: [seasonId], references: [id])
+  participants TournamentParticipant[]
+  matches      Match[]  @relation("TournamentMatches")
+}
+
+model TournamentParticipant {
+  id           String   @id @default(uuid())
+  tournamentId String
+  clubId       String
+  clubName     String
+  groupLetter  String?
+  groupPoints  Int      @default(0)
+  groupWins    Int      @default(0)
+  groupDraws   Int      @default(0)
+  groupLosses  Int      @default(0)
+  groupGF      Int      @default(0)
+  groupGA      Int      @default(0)
+  eliminated   Boolean  @default(false)
+  finalRank    Int?
+  seed         Int      @default(0)
+
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  club         Club       @relation(fields: [clubId], references: [id])
+
+  @@unique([tournamentId, clubId])
+}
+
+model HallOfFame {
+  id             String   @id @default(uuid())
+  seasonId       String
+  seasonNumber   Int
+  clubId         String
+  clubName       String
+  tournamentType String
+  tournamentName String
+  reward         Int      @default(0)
+  achievedAt     DateTime @default(now())
+}
